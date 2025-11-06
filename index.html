@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NFL Season Simulator</title>
+<style>
+  body {
+    background: #06283d;
+    color: #fff;
+    font-family: "Segoe UI", sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    text-align: center;
+    padding: 1em;
+    background: #1363df;
+  }
+  h1 { margin: 0; }
+  main {
+    max-width: 800px;
+    margin: 2em auto;
+    background: #0b3c5d;
+    padding: 2em;
+    border-radius: 8px;
+  }
+  select, button {
+    padding: 0.5em;
+    font-size: 1em;
+    margin-top: 1em;
+  }
+  #log {
+    white-space: pre-line;
+    background: #041c32;
+    padding: 1em;
+    border-radius: 5px;
+    margin-top: 1em;
+    min-height: 200px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>NFL Season Simulator</h1>
+</header>
+<main>
+  <div id="setup">
+    <label for="teamSelect">Choose your team:</label><br />
+    <select id="teamSelect"></select><br />
+    <button id="startBtn">Start Season</button>
+    <button id="loadBtn">Load Saved Game</button>
+  </div>
+  <div id="game" style="display:none;">
+    <h2 id="status"></h2>
+    <button id="nextGameBtn">Play Next Game</button>
+    <div id="log"></div>
+  </div>
+</main>
+<script>
+const teams = [
+  "Kansas City Chiefs", "Buffalo Bills", "Baltimore Ravens", "Cincinnati Bengals",
+  "Miami Dolphins", "New York Jets", "Cleveland Browns", "Pittsburgh Steelers",
+  "Houston Texans", "Indianapolis Colts", "Jacksonville Jaguars", "Tennessee Titans",
+  "Denver Broncos", "Las Vegas Raiders", "Los Angeles Chargers", "New England Patriots",
+  "Dallas Cowboys", "Philadelphia Eagles", "San Francisco 49ers", "Detroit Lions",
+  "Green Bay Packers", "Minnesota Vikings", "Chicago Bears", "New Orleans Saints",
+  "Tampa Bay Buccaneers", "Atlanta Falcons", "Carolina Panthers", "Seattle Seahawks",
+  "Los Angeles Rams", "New York Giants", "Washington Commanders", "Arizona Cardinals"
+];
+
+const logEl = document.getElementById("log");
+const teamSelect = document.getElementById("teamSelect");
+teams.forEach(t => {
+  const opt = document.createElement("option");
+  opt.textContent = t;
+  teamSelect.appendChild(opt);
+});
+
+let gameData = {
+  playerTeam: "",
+  week: 1,
+  record: { wins: 0, losses: 0 },
+  stats: { passYds: 0, rushYds: 0, td: 0, int: 0 },
+  schedule: []
+};
+
+function randomItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function createSchedule(playerTeam) {
+  return [...teams.filter(t => t !== playerTeam)]
+    .sort(() => 0.5 - Math.random())
+    .slice(0,17);
+}
+
+function simulatePlay() {
+  const plays = [
+    {desc: "Touchdown pass!", pts:7, passYds: rand(10,60), rushYds:0, td:1, int:0},
+    {desc: "Touchdown run!", pts:7, passYds:0, rushYds:rand(10,50), td:1, int:0},
+    {desc: "Field goal!", pts:3, passYds:0, rushYds:0, td:0, int:0},
+    {desc: "Interception thrown!", pts:0, passYds:0, rushYds:0, td:0, int:1},
+    {desc: "Big gain!", pts:0, passYds:rand(5,25), rushYds:rand(5,25), td:0, int:0},
+  ];
+  return randomItem(plays);
+}
+function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+
+function simulateGame(player, opp){
+  let scoreP=0, scoreO=0;
+  let stats={passYds:0, rushYds:0, td:0, int:0};
+  log(`\n🏈 ${player} vs ${opp}\n`);
+  for(let q=1;q<=4;q++){
+    log(`-- Quarter ${q} --`);
+    const pPlay=simulatePlay();
+    const oPlay=simulatePlay();
+    scoreP+=pPlay.pts; scoreO+=oPlay.pts;
+    stats.passYds+=pPlay.passYds;
+    stats.rushYds+=pPlay.rushYds;
+    stats.td+=pPlay.td; stats.int+=pPlay.int;
+    log(`${player}: ${pPlay.desc} (+${pPlay.pts})`);
+    log(`${opp}: ${oPlay.desc} (+${oPlay.pts})`);
+    log(`Score: ${player} ${scoreP} - ${scoreO} ${opp}\n`);
+  }
+  let winner = scoreP>=scoreO?player:opp;
+  log(`Final: ${player} ${scoreP} - ${scoreO} ${opp}`);
+  log(`${winner} wins!\n`);
+  return {winner, stats};
+}
+
+function log(msg){logEl.textContent+=msg+"\n";logEl.scrollTop=logEl.scrollHeight;}
+
+function saveGame(){
+  localStorage.setItem("nflSave", JSON.stringify(gameData));
+}
+
+function loadGame(){
+  const saved = localStorage.getItem("nflSave");
+  if(saved){
+    gameData = JSON.parse(saved);
+    startSeason(true);
+    log("✅ Loaded saved game.");
+  } else {
+    alert("No saved game found.");
+  }
+}
+
+function startSeason(loaded=false){
+  document.getElementById("setup").style.display="none";
+  document.getElementById("game").style.display="block";
+  if(!loaded){
+    gameData.playerTeam = teamSelect.value;
+    gameData.schedule = createSchedule(gameData.playerTeam);
+  }
+  updateStatus();
+}
+
+function updateStatus(){
+  document.getElementById("status").textContent =
+    `${gameData.playerTeam} | Week ${gameData.week} | Record ${gameData.record.wins}-${gameData.record.losses}`;
+}
+
+document.getElementById("startBtn").onclick=()=>{
+  startSeason(false);
+};
+document.getElementById("loadBtn").onclick=loadGame;
+
+document.getElementById("nextGameBtn").onclick=()=>{
+  if(gameData.week>17){
+    log("🏁 Regular Season Complete!");
+    log(`Final Record: ${gameData.record.wins}-${gameData.record.losses}`);
+    localStorage.removeItem("nflSave");
+    return;
+  }
+  const opp=gameData.schedule[gameData.week-1];
+  const result = simulateGame(gameData.playerTeam, opp);
+  if(result.winner===gameData.playerTeam){
+    gameData.record.wins++;
+    log("✅ You win!");
+  }else{
+    gameData.record.losses++;
+    log("❌ You lose.");
+  }
+  Object.keys(result.stats).forEach(k=>gameData.stats[k]+=result.stats[k]);
+  gameData.week++;
+  saveGame();
+  updateStatus();
+  log(`Season Stats → PassYds:${gameData.stats.passYds} RushYds:${gameData.stats.rushYds} TD:${gameData.stats.td} INT:${gameData.stats.int}\n`);
+};
+</script>
+</body>
+</html>
